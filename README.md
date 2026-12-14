@@ -15,9 +15,9 @@ Record spending and see where the money goes.
 In a second terminal:
 
     cd frontend
-    python -m http.server 5500
+    python -m http.server 5000
 
-Open http://127.0.0.1:5500
+Open http://127.0.0.1:5000/
 
 ## Deploy
 - Render: root directory `backend`, build `pip install -r requirements.txt`,
@@ -35,5 +35,5 @@ Open http://127.0.0.1:5500
 Data is kept in memory, so it resets when the server restarts or sleeps.
 
 ## Live links
-- API: YOUR RENDER URL
-- Frontend: YOUR NETLIFY URL
+- API:(https://expense-tracker-project-bepi.onrender.com/)
+- Frontend: https://moxieinfotech-expensetracker.netlify.app/
