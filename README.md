@@ -1,7 +1,7 @@
 # Expense Tracker
 
-**Name:** YOUR NAME  
-**Student ID:** YOUR ID
+**Name:** LAWAL SODIQ OLANREWAJU  
+**Student ID:** KSF-1121
 
 Record spending and see where the money goes.
 
