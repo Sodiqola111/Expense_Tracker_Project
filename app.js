@@ -1,11 +1,12 @@
+const API='https://expense-tracker-project-bepi.onrender.com/api/expenses';
+
+
 const form = document.getElementById('expense-form');
 const descriptionInput = document.getElementById('description');
 const amountInput = document.getElementById('amount');
 const categoryInput = document.getElementById('category');
 const messageEl = document.getElementById('message');
 const listEl = document.getElementById('expense-list');
-
-const API = '/api/expenses';
 
 function showMessage(text, isError = false) {
   messageEl.textContent = text;
