@@ -16,10 +16,13 @@
   </header>
 
   <main>
-    <!-- Login -->
+    <!-- Log in / create account -->
     <section id="login-view" class="card narrow" hidden>
-      <h2>Log in</h2>
-      <p class="muted">Sign in to see your own expenses and dashboard.</p>
+      <div class="tabs" role="group" aria-label="Log in or create an account">
+        <button id="tab-login" type="button" class="tab is-active" aria-pressed="true">Log in</button>
+        <button id="tab-register" type="button" class="tab" aria-pressed="false">Create account</button>
+      </div>
+
       <form id="login-form" novalidate>
         <div class="field">
           <label for="username">Username</label>
@@ -32,7 +35,29 @@
           <small class="error" data-error="password"></small>
         </div>
         <p id="login-message" class="message" role="alert"></p>
-        <button id="login-button" type="submit">Log in</button>
+        <button id="login-button" type="submit" class="wide">Log in</button>
+      </form>
+
+      <form id="register-form" novalidate hidden>
+        <div class="field">
+          <label for="reg-username">Choose a username</label>
+          <input id="reg-username" name="username" autocomplete="username" autocapitalize="none">
+          <small class="hint">3 to 20 letters, numbers or underscores</small>
+          <small class="error" data-error="username"></small>
+        </div>
+        <div class="field">
+          <label for="reg-password">Choose a password</label>
+          <input id="reg-password" name="password" type="password" autocomplete="new-password">
+          <small class="hint">At least 6 characters</small>
+          <small class="error" data-error="password"></small>
+        </div>
+        <div class="field">
+          <label for="reg-confirm">Confirm password</label>
+          <input id="reg-confirm" name="confirm" type="password" autocomplete="new-password">
+          <small class="error" data-error="confirm"></small>
+        </div>
+        <p id="register-message" class="message" role="alert"></p>
+        <button id="register-button" type="submit" class="wide">Create account</button>
       </form>
     </section>
 

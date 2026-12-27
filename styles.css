@@ -73,7 +73,7 @@ button.secondary:hover:not(:disabled) { background: #e8f3ec; }
 button.danger { background: #fff; color: var(--danger); border: 1px solid var(--danger); }
 button.danger:hover:not(:disabled) { background: #fdecea; }
 button.small { padding: .35rem .65rem; font-size: .85rem; }
-#login-button { width: 100%; }
+button.wide { width: 100%; }
 .actions { display: flex; gap: .6rem; }
 .actions button { flex: 1; }
 
@@ -130,3 +130,10 @@ button.small { padding: .35rem .65rem; font-size: .85rem; }
   background: color-mix(in srgb, var(--chip) 15%, #fff); color: var(--chip);
   border: 1px solid var(--chip); border-radius: 99px; padding: 0 .55rem; font-size: .78rem; font-weight: 600;
 }
+
+/* log in / create account switch */
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem; background: var(--bg); padding: .25rem; border-radius: .6rem; margin-bottom: 1.1rem; }
+button.tab { background: transparent; color: var(--muted); }
+button.tab:hover:not(:disabled) { background: #e5ece8; }
+button.tab.is-active { background: #fff; color: var(--green); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+.hint { color: var(--muted); font-size: .8rem; }

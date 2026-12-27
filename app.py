@@ -1,6 +1,7 @@
 """Expense Tracker API: login, per-user expenses and dashboard totals."""
 import math
 import os
+import re
 import secrets
 from collections import defaultdict
 from datetime import date
@@ -21,9 +22,10 @@ LOCAL_ORIGINS = [
 ]
 DEFAULT_FRONTEND = "https://moxieinfotech-expensetracker.netlify.app"
 # FRONTEND_ORIGIN can hold one address or several separated by commas.
+# Your Netlify address is always allowed, so a typo in the variable cannot lock you out.
 configured = [o.strip().rstrip("/")
               for o in os.environ.get("FRONTEND_ORIGIN", "").split(",") if o.strip()]
-CORS(app, origins=(configured or [DEFAULT_FRONTEND]) + LOCAL_ORIGINS)
+CORS(app, origins=[DEFAULT_FRONTEND, *configured, *LOCAL_ORIGINS])
 
 # Signs login tokens. Set SECRET_KEY on Render; a random one is used otherwise
 # (everyone is simply logged out when the server restarts, like the data).
@@ -40,13 +42,17 @@ def load_users():
     users = {}
     for pair in os.environ.get("USERS", DEMO_USERS).split(","):
         name, _, password = pair.partition(":")
-        name = name.strip()
+        name = name.strip().lower()
         if name and password:
             users[name] = generate_password_hash(password)
     return users
 
 
 USERS = load_users()
+USERNAME_PATTERN = re.compile(r"^[a-z0-9_]{3,20}$")
+MIN_PASSWORD = 6
+MAX_PASSWORD = 64
+MAX_USERS = 200  # stops the in-memory user list from growing without limit
 
 CATEGORIES = ["Food", "Transport", "Bills", "Other"]
 MAX_DESCRIPTION = 60
@@ -155,23 +161,52 @@ def read_expense_body():
     return clean, None
 
 
-# --- Login -----------------------------------------------------------------
-@app.post("/api/login")
-def login():
+# --- Sign up and login ----------------------------------------------------
+def read_credentials():
+    """Return (username, password, error_response) from the JSON body."""
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
-        return error("Send the login details as JSON.", 400)
+        return None, None, error("Send the details as JSON.", 400)
     username, password = data.get("username"), data.get("password")
     if not isinstance(username, str) or not username.strip():
-        return error("Username is required.", 400, "username")
+        return None, None, error("Username is required.", 400, "username")
     if not isinstance(password, str) or not password:
-        return error("Password is required.", 400, "password")
+        return None, None, error("Password is required.", 400, "password")
+    return username.strip().lower(), password, None
 
-    username = username.strip()
+
+def session_response(username, status=200):
+    return jsonify({"token": tokens.dumps({"u": username}), "username": username}), status
+
+
+@app.post("/api/register")
+def register():
+    username, password, bad = read_credentials()
+    if bad:
+        return bad
+    if not USERNAME_PATTERN.match(username):
+        return error("Use 3 to 20 letters, numbers or underscores.", 400, "username")
+    if len(password) < MIN_PASSWORD:
+        return error(f"Use at least {MIN_PASSWORD} characters.", 400, "password")
+    if len(password) > MAX_PASSWORD:
+        return error(f"Use at most {MAX_PASSWORD} characters.", 400, "password")
+    if username in USERS:
+        return error("That username is already taken.", 409, "username")
+    if len(USERS) >= MAX_USERS:
+        return error("Sign-ups are full right now.", 400)
+    USERS[username] = generate_password_hash(password)
+    return session_response(username, 201)
+
+
+@app.post("/api/login")
+def login():
+    username, password, bad = read_credentials()
+    if bad:
+        return bad
     stored = USERS.get(username)
     if stored is None or not check_password_hash(stored, password):
         return error("Wrong username or password.", 401)
-    return jsonify({"token": tokens.dumps({"u": username}), "username": username})
+    return session_response(username)
 
 
 # --- Expenses (each user only sees their own) ------------------------------

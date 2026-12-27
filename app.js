@@ -1,10 +1,8 @@
 "use strict";
 
-// The only place the API address is written. Local testing uses your own
-// computer; anywhere else the live Render address is used.
-const API_URL = ["localhost", "127.0.0.1"].includes(location.hostname)
-  ? "http://127.0.0.1:5000"
-  : 'https://expense-tracker-project-bepi.onrender.com/api/expenses';
+// The only place the API address is written: your live Render backend.
+// To test with a local Flask server instead, use "http://127.0.0.1:5000".
+const API_URL = "https://expense-tracker-project-bepi.onrender.com";
 
 const MAX_DESCRIPTION = 60;
 const CATEGORY_COLORS = { Food: "#e07a1f", Transport: "#2a7de1", Bills: "#8a4fd0", Other: "#6b7280" };
@@ -135,11 +133,27 @@ function showFieldErrors(form, errors) {
   if (first) first.focus();
 }
 
-// ---------- login / logout ----------
+// ---------- log in / create account / log out ----------
+const registerForm = $("#register-form");
+
+function showTab(name) {
+  const registering = name === "register";
+  loginForm.hidden = registering;
+  registerForm.hidden = !registering;
+  [["#tab-login", !registering], ["#tab-register", registering]].forEach(([selector, active]) => {
+    $(selector).classList.toggle("is-active", active);
+    $(selector).setAttribute("aria-pressed", String(active));
+  });
+  [loginForm, registerForm].forEach(clearFieldErrors);
+  setMessage($("#login-message"), "");
+  setMessage($("#register-message"), "");
+}
+
 function showLogin(notice = "") {
   appView.hidden = true;
   $("#session").hidden = true;
   loginView.hidden = false;
+  showTab("login");
   setMessage($("#login-message"), notice, true);
 }
 
@@ -170,35 +184,67 @@ function validateLogin(values) {
   return errors;
 }
 
-loginForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  clearFieldErrors(loginForm);
-  setMessage($("#login-message"), "");
-  const values = {
-    username: loginForm.elements.username.value.trim(),
-    password: loginForm.elements.password.value,
-  };
-  const errors = validateLogin(values);
-  if (Object.keys(errors).length) return showFieldErrors(loginForm, errors);
+function validateRegister(values) {
+  const errors = {};
+  if (!values.username) errors.username = "Username is required.";
+  else if (!/^[A-Za-z0-9_]{3,20}$/.test(values.username)) errors.username = "Use 3 to 20 letters, numbers or underscores.";
+  if (!values.password) errors.password = "Password is required.";
+  else if (values.password.length < 6) errors.password = "Use at least 6 characters.";
+  else if (values.password.length > 64) errors.password = "Use at most 64 characters.";
+  else if (values.confirm !== values.password) errors.confirm = "Passwords do not match.";
+  return errors;
+}
 
-  const button = $("#login-button");
-  setBusy(button, true, "Logging in...");
+// Shared by the login and sign-up forms: check, send, then open the app.
+async function submitAuth(form, { path, validate, button, busyLabel, idleLabel, message }) {
+  clearFieldErrors(form);
+  setMessage(message, "");
+  const { username, password, confirm } = form.elements;
+  const values = { username: username.value.trim(), password: password.value };
+  if (confirm) values.confirm = confirm.value;
+
+  const errors = validate(values);
+  if (Object.keys(errors).length) return showFieldErrors(form, errors);
+
+  setBusy(button, true, busyLabel);
   try {
-    const data = await api("/api/login", { method: "POST", body: values, auth: false });
+    const data = await api(path, {
+      method: "POST",
+      body: { username: values.username, password: values.password },
+      auth: false,
+    });
     session.token = data.token;
     session.username = data.username;
     remember(TOKEN_KEY, data.token);
     remember(USER_KEY, data.username);
-    loginForm.reset();
+    form.reset();
     showApp();
   } catch (err) {
-    if (err.field) setFieldError(loginForm, err.field, err.message);
-    else setMessage($("#login-message"), err.message, true);
+    if (err.field) setFieldError(form, err.field, err.message);
+    else setMessage(message, err.message, true);
   } finally {
-    setBusy(button, false, "Log in");
+    setBusy(button, false, idleLabel);
   }
+}
+
+loginForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  submitAuth(loginForm, {
+    path: "/api/login", validate: validateLogin, button: $("#login-button"),
+    busyLabel: "Logging in...", idleLabel: "Log in", message: $("#login-message"),
+  });
 });
 
+registerForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  submitAuth(registerForm, {
+    path: "/api/register", validate: validateRegister, button: $("#register-button"),
+    busyLabel: "Creating account...", idleLabel: "Create account", message: $("#register-message"),
+  });
+});
+
+$("#tab-login").addEventListener("click", () => showTab("login"));
+$("#tab-register").addEventListener("click", () => showTab("register"));
 $("#logout").addEventListener("click", () => endSession());
 
 // ---------- dashboard ----------

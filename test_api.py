@@ -6,11 +6,19 @@ import app as backend
 
 class ApiTests(unittest.TestCase):
     def setUp(self):
+        self._users = dict(backend.USERS)
         backend.expenses.clear()
         backend.next_id = 1
         self.client = backend.app.test_client()
         self.s1 = self.login("student1", "1234")
         self.s2 = self.login("student2", "5678")
+
+    def tearDown(self):
+        backend.USERS.clear()
+        backend.USERS.update(self._users)
+
+    def register(self, username, password):
+        return self.client.post("/api/register", json={"username": username, "password": password})
 
     def login(self, username, password):
         res = self.client.post("/api/login", json={"username": username, "password": password})
@@ -52,6 +60,43 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(self.client.get("/api/expenses", headers=self.s1).status_code, 401)
         finally:
             backend.TOKEN_MAX_AGE = old
+
+    # ----- create account -----
+    def test_register_then_login_and_own_data(self):
+        res = self.register("Ada_99", "secret1")
+        self.assertEqual(res.status_code, 201)
+        self.assertEqual(res.json["username"], "ada_99")  # stored in lower case
+        headers = {"Authorization": f"Bearer {res.json['token']}"}
+        self.assertEqual(self.add(headers).status_code, 201)
+        # a fresh login works, with any capital letters
+        again = self.login("ADA_99", "secret1")
+        self.assertEqual(len(self.client.get("/api/expenses", headers=again).json), 1)
+        # other users still see nothing of it
+        self.assertEqual(self.client.get("/api/expenses", headers=self.s1).json, [])
+
+    def test_register_rejects_bad_input(self):
+        cases = [("", "secret1", "username"), ("ab", "secret1", "username"),
+                 ("has space", "secret1", "username"), ("a" * 21, "secret1", "username"),
+                 ("newuser", "", "password"), ("newuser", "12345", "password"),
+                 ("newuser", "x" * 65, "password")]
+        for username, password, field in cases:
+            res = self.register(username, password)
+            self.assertEqual((res.status_code, res.json["field"]), (400, field), (username, password))
+        self.assertEqual(self.client.post("/api/register", data="nope").status_code, 400)
+        self.assertEqual(self.client.post("/api/register", json={"username": 5, "password": "secret1"}).status_code, 400)
+        self.assertNotIn("newuser", backend.USERS)
+
+    def test_register_duplicate_username(self):
+        for name in ("student1", "STUDENT1"):
+            res = self.register(name, "secret1")
+            self.assertEqual((res.status_code, res.json["field"]), (409, "username"))
+        self.assertEqual(self.register("fresh", "secret1").status_code, 201)
+        self.assertEqual(self.register("fresh", "other-pass").status_code, 409)
+
+    def test_wrong_password_after_register(self):
+        self.register("fresh", "secret1")
+        res = self.client.post("/api/login", json={"username": "fresh", "password": "secret2"})
+        self.assertEqual(res.status_code, 401)
 
     # ----- add -----
     def test_add_valid_expense(self):
